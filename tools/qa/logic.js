@@ -1304,6 +1304,7 @@ const click = (page, sel) => page.evaluate((s) => { const el = document.querySel
       const brief = await P(() => window.__lastInsert || '');
       ok('meeting: Build my record gives Claude the notes and the headings of the record', ['WHO WAS THERE:', 'PROGRESS ON LAST TARGETS:', 'WHAT WE DISCUSSED:', 'STRENGTHS:', 'AREAS TO DEVELOP:', 'TARGETS AND ACTIONS:', 'NEXT MEETING:'].every((h) => brief.includes('\n' + h + '\n')) && brief.includes(NOTES) && /Monday 23 November/.test(brief), brief);
       ok('meeting: and tells it to add nothing, to mark doubts, to name no learner and to write no reflection', /Use only what is in the notes/.test(brief) && /\[check\]/.test(brief) && /Do not name any learner/.test(brief) && /Do not write any reflection for me\./.test(brief) && /"Not discussed"/.test(brief), brief);
+      ok('meeting: Claude is told when the meeting started and finished, and asked for numbered topics, decisions and actions in columns', /It started at \d\d:\d\d and finished at \d\d:\d\d\./.test(brief) && brief.includes('\nDECISIONS:\n') && /number each topic/.test(brief) && brief.includes('- what will be done | who | by when') && /into the minutes of my mentor meeting/.test(brief), brief.slice(0, 400));
       ok('meeting: the tutor opens with it, and nothing is sent by the app itself', await P(() => !document.querySelector('#tutor').hidden && window.__calls.filter((c) => c[0] === 'chatInsert').length === 1));
       await click(page, '[data-act="close-tutor"]');
       ok('meeting: a box for Claude’s reply appears', await P(() => !!document.querySelector('#mt-draft') && !!document.querySelector('#screen [data-act="meet-fill"]') && window.__planner.state.portfolio.meetNotes.sent > 0 && /Ask Claude again/.test(document.querySelector('#screen [data-act="meet-build"]').textContent)));
@@ -1315,6 +1316,7 @@ const click = (page, sel) => page.evaluate((s) => { const el = document.querySel
       const boxes = await P(() => { const v = (id) => (document.querySelector('#' + id) || {}).value; return { title: document.querySelector('#layer h3').textContent, present: v('m-present'), progress: v('m-progress'), disc: v('m-disc'), strengths: v('m-strengths'), develop: v('m-develop'), act: v('m-act'), next: v('m-next'), date: v('m-date'), hidden: document.querySelectorAll('#layer .mopt[hidden]').length, more: !!document.querySelector('#layer [data-act="meet-more"]'), drop: document.querySelector('#m-drop').getAttribute('aria-checked'), ev: document.querySelector('#m-ev').getAttribute('aria-checked'), text: document.querySelector('#layer').textContent }; });
       ok('meeting: Claude’s reply is sorted into the boxes of the record', boxes.present === 'Me and my mentor' && boxes.progress === 'I tried the hinge question [check].\nStrengths: this line is part of the progress, not a heading.' && boxes.disc === '- The starter went well.\n- The plenary was rushed.' && boxes.strengths === 'Clear instructions.' && boxes.develop === '' && boxes.act === '- Shorten the plenary, me, by Friday' && boxes.next === 'Thursday 3 December', boxes);
       ok('meeting: the record is dated the day of the meeting, shows every heading and asks for it to be checked', boxes.title === 'Check your record' && boxes.date === '2026-11-23' && boxes.hidden === 0 && !boxes.more && /Check every box against what was really said/.test(boxes.text) && /ask your mentor to read it/.test(boxes.text) && boxes.drop === 'true' && boxes.ev === 'true', boxes);
+      ok('meeting: the record has the times the phone listened', await P(() => /^\d\d:\d\d$/.test(document.querySelector('#m-start').value) && /^\d\d:\d\d$/.test(document.querySelector('#m-end').value) && document.querySelector('#m-start').value <= document.querySelector('#m-end').value));
       await type('#m-develop', 'Pace of the plenary.');
       await click(page, '#layer [data-act="meet-save"]');
       const after = await saved();
@@ -1329,13 +1331,46 @@ const click = (page, sel) => page.evaluate((s) => { const el = document.querySel
       await P(() => { window.__lastCopy = ''; window.__calls.length = 0; });
       await click(page, '#layer [data-act="pp-take"][data-k="meet"]');
       const pp = await P(() => ({ copy: window.__lastCopy || '', sheet: document.querySelector('#layer').textContent, n: window.__planner.state.portfolio.meetings.length, ev: window.__planner.state.portfolio.evidence.filter((e) => e.type === 'Mentor meeting record').length }));
-      ok('meeting: Take it to PebblePad saves the change and copies the record under its headings', pp.copy === 'Mentor meeting, Monday 23 November\n\nWho was there:\nMe and my mentor\n\nProgress on last targets:\nI tried the hinge question [check].\nStrengths: this line is part of the progress, not a heading.\n\nWhat we discussed:\n- The starter went well.\n- The plenary was rushed.\n\nStrengths:\nClear instructions.\n\nAreas to develop:\nPace of the plenary.\n\nTargets and actions:\n- Shorten the plenary, me, by Friday\n- Send the scheme of work, my mentor, by Monday\n\nNext meeting:\nThursday 3 December' && /Open the PebblePad app/.test(pp.sheet) && /mark this meeting as in PebblePad/.test(pp.sheet), pp);
+      ok('meeting: Take it to PebblePad saves the change and copies the minutes', pp.copy === 'MENTOR MEETING MINUTES\n\nPGCE FE and Skills, Year 2\n\nDate: Monday 23 November 2026\nTime: 15:30 to 15:35 (5 minutes)\nPresent: Me and my mentor\nRecorded by: Godswill (trainee)\n\n1. Progress on actions from the last meeting\nI tried the hinge question [check].\nStrengths: this line is part of the progress, not a heading.\n\n2. What was discussed\n- The starter went well.\n- The plenary was rushed.\n\n3. Strengths\nClear instructions.\n\n4. Areas to develop\nPace of the plenary.\n\n5. Actions agreed\n1. Shorten the plenary\n   Who: Godswill\n   By: Friday\n2. Send the scheme of work\n   Who: Mentor\n   By: Monday\n\nNext meeting: Thursday 3 December' && /Open the PebblePad app/.test(pp.sheet) && /mark this meeting as in PebblePad/.test(pp.sheet), pp);
       ok('meeting: changing a saved meeting does not add a second one or a second evidence entry', pp.n === 2 && pp.ev === 1, pp);
       await click(page, '#layer [data-act="pp-done"]');
       ok('meeting: marking it shows In PebblePad on the list', await P((id) => window.__planner.state.portfolio.meetings.find((x) => x.id === id).pp > 0 && /In PebblePad/.test(document.querySelector(`#screen [data-act="meet-open"][data-id="${id}"]`).textContent), m.id));
+      // proper minutes from the saved record
+      await click(page, `#screen [data-act="mn-open"][data-id="${m.id}"]`);
+      const mn = await P(() => { const l = document.querySelector('#layer'); const rows = (sel) => Array.from(l.querySelectorAll(sel)).map((r) => r.textContent.trim()); return { det: rows('.mndet tr'), heads: rows('.minutes h4'), acts: rows('.mntab tbody tr').filter((t) => /^\d/.test(t)), title: (l.querySelector('.mnhead b') || {}).textContent }; });
+      ok('minutes: a title, then the details: date, time, who was there and who recorded them', mn.title === 'Mentor meeting minutes' && mn.det[0] === 'DateMonday 23 November 2026' && /^Time\d\d:\d\d to \d\d:\d\d/.test(mn.det[1]) && mn.det.includes('PresentMe and my mentor') && mn.det.includes('Recorded byGodswill (trainee)'), mn);
+      ok('minutes: numbered sections, then the next meeting and a sign-off', JSON.stringify(mn.heads) === JSON.stringify(['1. Progress on actions from the last meeting', '2. What was discussed', '3. Strengths', '4. Areas to develop', '5. Actions agreed', 'Next meeting', 'Agreed as an accurate record']), mn.heads);
+      ok('minutes: the actions are a table of what, who and by when', mn.acts.length === 2 && mn.acts[0] === '1Shorten the plenaryGodswillFriday' && mn.acts[1] === '2Send the scheme of workMentorMonday', mn.acts);
+      await P(() => { window.__savedB64 = null; window.__lastCopy = ''; });
+      await click(page, `#layer [data-act="mn-copy"][data-id="${m.id}"]`);
+      ok('minutes: Copy gives the minutes as text', /^MENTOR MEETING MINUTES\n/.test(await P(() => window.__lastCopy || '')));
+      await click(page, `#layer [data-act="mn-docx"][data-id="${m.id}"]`);
+      const sv = await P(() => window.__savedB64);
+      ok('minutes: Save as a Word file puts a .docx in Downloads', !!sv && sv.name === 'Mentor_Meeting_Minutes_2026-11-23.docx' && sv.mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' && /Saved to Downloads/.test(await toastText()), sv && sv.name);
+      if (sv) {
+        const fs = require('fs');
+        const file = require('path').join(require('os').tmpdir(), 'qa-minutes.docx');
+        fs.writeFileSync(file, Buffer.from(sv.b64, 'base64'));
+        const zipOk = require('child_process').spawnSync('python3', ['-c', 'import sys, zipfile, xml.dom.minidom as m\nz = zipfile.ZipFile(sys.argv[1])\nassert z.testzip() is None\n[m.parseString(z.read(n)) for n in z.namelist()]\nprint(" ".join(sorted(z.namelist())))', file], { encoding: 'utf8' });
+        ok('minutes: the Word file is a sound zip of well-formed parts', zipOk.status === 0 && zipOk.stdout.trim() === '[Content_Types].xml _rels/.rels word/_rels/document.xml.rels word/document.xml word/styles.xml', zipOk.stdout + zipOk.stderr);
+        const rd = require('child_process').spawnSync('python3', ['-c', 'import sys, docx\nd = docx.Document(sys.argv[1])\nprint(len(d.tables))\nprint("\\n".join(p.text for p in d.paragraphs))\nprint("|".join(c.text for c in d.tables[1].rows[1].cells))', file], { encoding: 'utf8' });
+        if (rd.status === 0) ok('minutes: Word reads it: three tables, the headings and the actions', rd.stdout.split('\n')[0] === '3' && rd.stdout.includes('Mentor meeting minutes') && rd.stdout.includes('5. Actions agreed') && rd.stdout.includes('Agreed as an accurate record') && rd.stdout.trim().endsWith('1|Shorten the plenary|Godswill|Friday'), rd.stdout.slice(0, 500));
+      }
+      await P(() => { const c = document.querySelector('[data-act="close-sheet"]'); if (c) c.click(); });
+      // where it was, kept for next time
+      await click(page, `#screen [data-act="meet-open"][data-id="${m.id}"]`);
+      await type('#m-place', 'Openshaw campus, engineering office');
+      await click(page, '#layer [data-act="meet-minutes"]');
+      ok('minutes: Save and see the minutes keeps the change and shows the place', await P((id) => window.__planner.state.portfolio.meetings.find((x) => x.id === id).place === 'Openshaw campus, engineering office' && Array.from(document.querySelectorAll('#layer .mndet tr')).some((r) => r.textContent === 'PlaceOpenshaw campus, engineering office'), m.id));
+      await P(() => { const c = document.querySelector('[data-act="close-sheet"]'); if (c) c.click(); });
+      await click(page, '#screen [data-act="meet-new"]');
+      ok('minutes: a new record starts with the last place', await P(() => document.querySelector('#m-place').value === 'Openshaw campus, engineering office' && document.querySelector('#m-start').value === ''));
+      await P(() => { const c = document.querySelector('[data-act="close-sheet"]'); if (c) c.click(); });
+      const A = await P(() => window.__planner.meetActions('- Plan Obs 7 | me | Friday\n- Book the room | my mentor | not said\n2) Read the EEF guide, both, by 4 December\nJust a line'));
+      ok('minutes: actions are read in columns, or from “who, by when”', JSON.stringify(A) === JSON.stringify([['Plan Obs 7', 'Godswill', 'Friday'], ['Book the room', 'Mentor', ''], ['Read the EEF guide', 'Godswill and mentor', '4 December'], ['Just a line', '', '']]), A);
       // an old meeting, written before this page, still opens and saves
       await click(page, '#screen [data-act="meet-open"][data-id="mt1"]');
-      ok('meeting: a meeting written before this page opens with the two boxes it had', await P(() => document.querySelector('#m-disc').value === 'Talked targets' && document.querySelector('#m-act').value === 'Plan obs 7' && document.querySelectorAll('#layer .mopt[hidden]').length === 5 && !!document.querySelector('#layer [data-act="meet-more"]')));
+      ok('meeting: a meeting written before this page opens with the two boxes it had', await P(() => document.querySelector('#m-disc').value === 'Talked targets' && document.querySelector('#m-act').value === 'Plan obs 7' && document.querySelectorAll('#layer .mopt[hidden]').length === 6 && !!document.querySelector('#layer [data-act="meet-more"]')));
       await click(page, '#layer [data-act="meet-more"]');
       ok('meeting: Show all the headings shows the other boxes', await P(() => document.querySelectorAll('#layer .mopt[hidden]').length === 0 && document.querySelector('#layer [data-act="meet-more"]').hidden));
       await click(page, '#layer [data-act="meet-save"]');
@@ -1692,6 +1727,24 @@ const click = (page, sel) => page.evaluate((s) => { const el = document.querySel
       ok(`meeting: damaged notes (${JSON.stringify(bad).slice(0, 40)}) are repaired and the page opens`, await page.evaluate(() => { const p = window.__planner.state.portfolio; const n = p.meetNotes; const m = p.meetings.find((x) => x.id === 'mt2'); return (n === null || (typeof n.text === 'string' && typeof n.draft === 'string' && typeof n.secs === 'number' && n.sent === 0)) && m && typeof (m.present || '') === 'string' && typeof (m.next || '') === 'string' && !m.pp && !!document.querySelector('#screen [data-act="meet-new"]'); }) && errors.length === 0, errors);
       await ctx.close();
     }
+  }
+
+  // ---------- M. meeting minutes on an older app, and damaged times ----------
+  {
+    const st = JSON.parse(JSON.stringify(rich));
+    st.portfolio.meetings = [{ id: 'mtx', date: '2026-11-20', present: 'Me and my mentor', discussed: '1. Obs 7\n- My mentor said book it soon.', decisions: '- Obs 7 in the week of 7 December', actions: '- Book Obs 7 | me | Friday', start: '25:99', end: '16:00', place: 'Office' }, { id: 'mty', date: '2026-11-13', none: true, discussed: 'Mentor off sick' }];
+    const { ctx, page, errors } = await open(browser, { app: true, app11: true, now: '2026-11-23T15:30:00', state: st });
+    const P = (fn, arg) => page.evaluate(fn, arg);
+    ok('minutes: a start time that is not a time is dropped when the app opens, and the rest stays', await P(() => { const m = window.__planner.state.portfolio.meetings.find((x) => x.id === 'mtx'); return !('start' in m) && m.end === '16:00' && m.place === 'Office' && m.decisions.startsWith('- Obs 7'); }));
+    await P(() => { const W = window.__planner; W.go('home'); W.sub.ppage = 'meetings'; W.go('portfolio'); });
+    ok('minutes: each meeting has a Minutes button, but a week with no meeting has none', await P(() => !!document.querySelector('#screen [data-act="mn-open"][data-id="mtx"]') && !document.querySelector('#screen [data-act="mn-open"][data-id="mty"]')));
+    await click(page, '#screen [data-act="mn-open"][data-id="mtx"]');
+    const t = await P(() => document.querySelector('#layer').textContent);
+    ok('minutes: decisions get their own section, and topics are numbered within it', /2\. Decisions/.test(t) && /1\.1 Obs 7/.test(t) && /Add the start and finish times in the record/.test(t), t.slice(0, 300));
+    await click(page, '#layer [data-act="mn-docx"]');
+    ok('minutes: an app before this one says a Word file needs the newest app, and saves nothing', /needs the newest app/.test(await P(() => document.querySelector('#toast').textContent)) && await P(() => !window.__calls.some((c) => c[0] === 'saveBase64' || c[0] === 'saveFile')));
+    ok('minutes (older app): no script errors', errors.length === 0, errors);
+    await ctx.close();
   }
 
   // ---------- H. looks: dark, dyslexia display, small and large phones ----------
