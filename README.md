@@ -2,6 +2,18 @@
 
 The Cap and Gown study planner as an Android app, with real alarms and Claude inside the app.
 
+## Version 12 (page 59): mentor meetings become proper minutes
+
+Godswill asked for what the meeting listener hears to come out as proper meeting minutes, with the start time and what was said. The minutes, their times and Copy work on any app as soon as page 59 arrives. **Save as a Word file** needs the new install (`Bridge.saveBase64`); an older app says so and offers Copy instead.
+
+- **Times.** The phone notes when listening first began and last ended (`meetNotes.start`, `meetNotes.end`). The notes card shows them, Claude is told them, and the record has **Started**, **Finished** and **Where** boxes. Where is kept from the last meeting. A pasted transcript takes its start time from its first `[HH:MM]` stamp.
+- **Claude is asked for minutes.** `meetPrompt` asks for numbered topics with what was said under each (saying who said it only when the words make that clear), a new **Decisions** heading, and each action as `what | who | by when`.
+- **The minutes** (`meetMinutes`, `minutesSheet`): title and course, a details table (date, time and length, place, who was there, recorded by), numbered sections (progress on last actions, what was discussed with topics as 2.1, 2.2, decisions, strengths, areas to develop, actions agreed), the actions as a table of what, who and by when, the next meeting, and a sign-off for trainee and mentor. Empty sections are left out. Open it from **Save and see the minutes** in the record, the minutes button on each meeting, or the note after saving.
+- **Copy, PebblePad and Word.** Copy and Take it to PebblePad give the minutes as text (`meetText`). **Save as a Word file** builds a `.docx` in the page (`meetDocx`: a stored zip of five XML parts, Arial 11, A4) and saves it to Downloads as `Mentor_Meeting_Minutes_YYYY-MM-DD.docx`.
+- `meetActions` reads actions written as `what | who | when` or as `what, who, by when`; "me" becomes the trainee's name and "my mentor" becomes Mentor.
+
+Saved data: a meeting can now have `start`, `end` (`HH:MM`), `place` and `decisions`; `repair()` drops a time that is not a time. Tests: `logic.js` checks the times, the brief, the minutes sheet, the actions table, Copy, the Word file (a sound zip of well-formed parts, and read by python-docx where it is installed), the place carried forward, an older app and a damaged time.
+
 ## Page 58: Module 3 from the college's own documents and Padlet board
 
 The Module 3 page under More, Assessment is rebuilt from what the college gives out for the portfolio and its professional discussion: nine documents, the Padlet board "Mapping Evidence to the Occupational Standards", and the tutor's slides for the portfolio development session. There is no Module 3 handbook. This page change needs no new install.

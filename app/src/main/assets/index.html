@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Cap and Gown</title>
-<meta name="capgown-page" content="58">
+<meta name="capgown-page" content="59">
 <meta name="capgown-min-app" content="0">
 <meta name="theme-color" content="#3454D9">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -216,6 +216,18 @@ input[type=range]{width:100%;accent-color:var(--accent);padding:0;min-height:0;b
 .player .pbtns button{min-height:40px;border-radius:10px;background:rgba(127,127,127,.25);color:inherit;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;min-width:0;padding:4px 2px;white-space:nowrap}
 .player .pbtns svg{width:17px;height:17px;flex:0 0 auto}
 body.kb .player{display:none}
+.minutes{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;background:var(--surface);font-size:13.5px;line-height:1.45}
+.minutes .mnhead{display:flex;flex-direction:column;gap:2px}
+.minutes .mnhead b{font-size:16px}
+.minutes h4{margin:0 0 4px;font-size:14px}
+.minutes p{margin:0 0 4px}
+.minutes .mnsub{font-weight:700;margin-top:6px}
+.minutes ul{margin:0 0 4px;padding-left:20px}
+.mntab{width:100%;border-collapse:collapse;font-size:12.5px}
+.mntab th,.mntab td{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top;overflow-wrap:break-word}
+.mntab th{background:var(--surface2);font-weight:700}
+.mndet th{width:32%}
+.mntab .mnsign{color:var(--muted);width:22%}
 .player button.ptitle{background:none;color:inherit;text-align:left;padding:0;min-height:0;display:block;border:0}
 .player .ptitle svg{width:13px;height:13px;vertical-align:-2px}
 .player .pseek{accent-color:var(--gold);height:20px;margin:0}
@@ -444,7 +456,7 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
     // nums: hours you had before the log (lead, setting, remote). evidence: the evidence log, tagged to KSBs.
     // ksbDone: KSBs you have already evidenced in PebblePad. hours: the teaching hours log. meetings: mentor meetings.
     // obsInfo: date, link, spoken notes, targets and reflection text per observation. placements: details for placement 1 and 2.
-    // meetNotes: the words the phone took down in a mentor meeting { date, text, secs, draft, sent, sid, seq }, kept until the record is saved.
+    // meetNotes: the words the phone took down in a mentor meeting { date, text, secs, draft, sent, sid, seq, start, end }, kept until the record is saved.
     // applied: updates from a message to Claude (PORT.update) already used or turned down, by id. nums.usual: your usual week, if you changed it.
     return { nums: {}, obs: {}, checks: {}, duties: {}, approach: '', evidence: [], ksbDone: {}, hours: [], meetings: [], meetNotes: null, obsInfo: {}, placements: {}, dutyNotes: {}, applied: {} };
   }
@@ -571,7 +583,8 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
     P.meetings = rows(P.meetings, (m) => isDay(m.date)).map((m) => {
       withId(m, 'mt');
       m.discussed = str(m.discussed); m.actions = str(m.actions); m.none = !!m.none;
-      strs(m, ['present', 'progress', 'strengths', 'develop', 'next']);
+      strs(m, ['present', 'progress', 'decisions', 'strengths', 'develop', 'next', 'place']);
+      ['start', 'end'].forEach((k) => { if (m[k] != null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(m[k])) delete m[k]; }); // 'HH:MM'
       if (m.pp != null && !(isNum(m.pp) && m.pp > 0)) delete m.pp;
       return m;
     });
@@ -581,6 +594,8 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
       else { n.text = str(n.text).slice(0, 80000); n.draft = str(n.draft).slice(0, 30000); n.secs = clamp(Number(n.secs) || 0, 0, 86400); n.sent = isNum(n.sent) && n.sent > 0 ? n.sent : 0;
         // sid, seq: the app's number for the last sentence taken in (see meetSeen)
         if (typeof n.sid !== 'string' || n.sid.length > 40 || !isNum(n.seq) || n.seq < 0) { delete n.sid; delete n.seq; }
+        // start, end: when the listening first began and last ended (ms), for the times on the minutes
+        ['start', 'end'].forEach((k) => { if (n[k] != null && !(isNum(n[k]) && n[k] > 0)) delete n[k]; });
       }
     }
     const C = out.coach;
@@ -3086,6 +3101,8 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
     folder: '<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     move: '<path d="M5 12h12M13 7l5 5-5 5"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+    down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 21H20v-3"/>',
     head: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>'
   };
@@ -4992,6 +5009,10 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
       if (!r) return;
       render();
       carry = { what: 'Your mentor meeting record', text: meetText(r.m), done: r.m.pp ? null : { kind, id: r.m.id, label: 'It is in: mark this meeting as in PebblePad' } };
+    } else if (kind === 'minutes') {
+      const m = p.meetings.find((x) => x.id === id);
+      if (!m) return;
+      carry = { what: 'Your meeting minutes', text: meetText(m), done: m.pp ? null : { kind: 'meet', id: m.id, label: 'It is in: mark this meeting as in PebblePad' } };
     } else if (kind === 'just') {
       const j = justOf(id);
       if (!j) return;
@@ -5744,18 +5765,22 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
      for the ones it missed (meetCatchUp).
      Afterwards "Build my record" puts the notes and the record's headings into your own Claude; its reply is
      pasted back, sorted into the boxes of the record, checked by you and your mentor, and taken to PebblePad.
+     The phone notes when listening began and ended (start, end), so the record has its times. A saved record
+     becomes proper meeting minutes (meetMinutes): details, numbered sections, an actions table and a sign-off,
+     to copy or to save as a Word file (meetDocx).
      MEET_FIELDS are those boxes: [key, label on the form, heading Claude is asked to use, other spellings]. */
   const MEET_FIELDS = [
     ['present', 'Who was there', 'WHO WAS THERE', ['PRESENT', 'ATTENDEES']],
     ['progress', 'Progress on your last targets', 'PROGRESS ON LAST TARGETS', ['PROGRESS SINCE LAST MEETING', 'PROGRESS']],
     ['discussed', 'What you discussed', 'WHAT WE DISCUSSED', ['WHAT YOU DISCUSSED', 'DISCUSSION', 'DISCUSSED']],
+    ['decisions', 'Decisions', 'DECISIONS', ['DECISIONS MADE', 'DECISIONS AGREED']],
     ['strengths', 'Strengths', 'STRENGTHS', []],
     ['develop', 'Areas to develop', 'AREAS TO DEVELOP', ['AREAS FOR DEVELOPMENT']],
     ['actions', 'Actions agreed', 'TARGETS AND ACTIONS', ['ACTIONS AGREED', 'TARGETS', 'ACTIONS']],
     ['next', 'Next meeting', 'NEXT MEETING', ['DATE OF NEXT MEETING']]
   ];
   const MEET_SHORT = { present: 1, next: 1 }; // one-line boxes
-  const MEET_HINT = { discussed: 'Feedback on Thursday’s lesson, planning Obs 7, workload', actions: 'Try a hinge question before the practical', present: 'Me and my mentor', next: 'Thursday 3 December, 3.30pm' };
+  const MEET_HINT = { discussed: '1. Feedback on Thursday’s lesson\n- My mentor said the starter worked well.', decisions: '- Keep the hinge question in every practical', actions: '- Try a hinge question before the practical | me | Thursday', present: 'Me and my mentor', next: 'Thursday 3 December, 3.30pm' };
   const meetId = (k) => ({ discussed: 'm-disc', actions: 'm-act' }[k] || `m-${k}`);
   const MEET_MAX = 90 * 60;      // seconds of listening in one meeting
   const MEET_QUIET = 10 * 60000; // nobody heard for this long: the meeting is over
@@ -5838,6 +5863,7 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
     }
     const p = state.portfolio;
     if (!p.meetNotes) p.meetNotes = { date: todayKey(), text: '', secs: 0, draft: '', sent: 0 };
+    if (!p.meetNotes.start) p.meetNotes.start = now().getTime(); // the meeting's start time, for the minutes
     Object.assign(MEET, { live: true, st: 'starting', stopping: '', running: false, paused: false, away: false, bg: canMeetAway(), own: false, hidAt: 0, pending: false, heardAt: Date.now(), quick: 0, fails: 0, stampAt: 0, partial: '', why: '', tickAt: Date.now(), savedAt: Date.now() });
     sub.mtDrop = false;
     if (LS.state === 'playing') listenCmd('toggle'); // so the phone does not write down its own voice
@@ -5922,7 +5948,11 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
     MEET.paused = how === 'pause';
     MEET.why = MEET_WHY[how] ? how : how ? '' : why;
     const n = meetNotes();
-    if (n) n.secs = Math.round(n.secs);
+    if (n) {
+      n.secs = Math.round(n.secs);
+      // the finish time: when Pause or Finish was tapped, or else when someone was last heard
+      if (n.start) n.end = Math.max(n.start, how === 'pause' || how === 'finish' ? now().getTime() : MEET.heardAt || now().getTime());
+    }
     commit();
     render();
   }
@@ -6051,7 +6081,8 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
       <div class="btnrow"><button class="btn" data-act="meet-resume">${ic('mic', 16)} Carry on listening</button><button class="btn ghost" data-act="meet-finish">Finish</button></div></div>`;
   }
   function meetNotesCard(n) {
-    const meta = [shortDate(n.date), n.secs >= 30 ? `${Math.max(1, Math.round(n.secs / 60))} min of listening` : '', `${meetWords(n)} words`].filter(Boolean).join(' · ');
+    const tm = meetTimes(n);
+    const meta = [shortDate(n.date), tm.start ? `${tm.start}${tm.end && tm.end !== tm.start ? ` to ${tm.end}` : ''}` : '', n.secs >= 30 ? `${Math.max(1, Math.round(n.secs / 60))} min of listening` : '', `${meetWords(n)} words`].filter(Boolean).join(' · ');
     const step2 = n.sent ? `<div class="field"><label for="mt-draft">Claude’s draft</label><textarea id="mt-draft" data-input="mtdraft" maxlength="30000" style="min-height:110px" placeholder="When Claude has answered, hold a finger on its reply and tap Copy. Then hold a finger here and tap Paste.">${esc(n.draft || '')}</textarea></div>
       <button class="btn" data-act="meet-fill" style="align-self:flex-start">Fill my record from this</button>` : '';
     return `<div class="card" id="mt-notes-card"><h3>The phone’s notes</h3><div class="small muted">${esc(meta)}. Kept ${MEET_WHERE} only, until you save the record.</div>
@@ -6146,9 +6177,9 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
     const n = p.meetNotes;
     const list = p.meetings.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const top = MEET.live ? meetLiveCard() : n && MEET.paused ? meetPausedCard(n) : n ? meetNotesCard(n)
-      : `<div class="card"><h3>Let the phone take the notes</h3><div class="small">Tap Listen at the start of a meeting and put the phone on the table. It turns what is said into words and keeps only the words. No sound is saved. Afterwards Claude sorts them into your record, for you and your mentor to check.</div>
+      : `<div class="card"><h3>Let the phone take the notes</h3><div class="small">Tap Listen at the start of a meeting and put the phone on the table. It turns what is said into words and keeps only the words, with the times it started and finished. No sound is saved. Afterwards Claude turns them into your record and proper minutes, for you and your mentor to check.</div>
         <div class="btnrow"><button class="btn" data-act="meet-listen">${ic('mic', 16)} Listen to this meeting</button><button class="btn ghost" data-act="meet-paste">Paste a transcript</button></div></div>`;
-    const row = (m) => `<div class="li top"><button class="grow tap" data-act="meet-open" data-id="${esc(m.id)}" style="text-align:left;min-width:0"><b>${esc(shortDate(m.date))}</b>${m.none ? ' <span class="pill warn">No meeting</span>' : ''}${m.pp ? ' <span class="pill good">In PebblePad</span>' : ''}<div class="small">${esc(m.discussed || '')}</div>${m.actions ? `<div class="small muted">Actions: ${esc(m.actions)}</div>` : ''}</button><button class="iconbtn" data-act="meet-del" data-id="${esc(m.id)}" aria-label="Delete">${ic('trash', 16)}</button></div>`;
+    const row = (m) => `<div class="li top"><button class="grow tap" data-act="meet-open" data-id="${esc(m.id)}" style="text-align:left;min-width:0"><b>${esc(shortDate(m.date))}</b>${m.start ? ` <span class="small muted">${esc(m.start)}${m.end ? '–' + esc(m.end) : ''}</span>` : ''}${m.none ? ' <span class="pill warn">No meeting</span>' : ''}${m.pp ? ' <span class="pill good">In PebblePad</span>' : ''}<div class="small">${esc(m.discussed || '')}</div>${m.actions ? `<div class="small muted">Actions: ${esc(m.actions)}</div>` : ''}</button>${m.none ? '' : `<button class="iconbtn" data-act="mn-open" data-id="${esc(m.id)}" aria-label="Minutes of ${esc(shortDate(m.date))}" title="Minutes">${ic('doc', 16)}</button>`}<button class="iconbtn" data-act="meet-del" data-id="${esc(m.id)}" aria-label="Delete">${ic('trash', 16)}</button></div>`;
     return `<div class="small muted">Your Mentor Meeting Record. The handbook suggests about 30 minutes a week. No meeting? Note why.</div>
       ${top}
       ${ownCard()}
@@ -6163,6 +6194,10 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
     const fromNotes = !!opt.fromNotes && !m;
     meetEdit = { id: m ? m.id : '', fromNotes };
     const date = (m && m.date) || opt.date || todayKey();
+    const lastPlace = (state.portfolio.meetings.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).find((x) => x.place) || {}).place || '';
+    const tStart = (m ? m.start : opt.start) || '';
+    const tEnd = (m ? m.end : opt.end) || '';
+    const place = m ? m.place || '' : lastPlace;
     const core = (k) => k === 'discussed' || k === 'actions';
     const all = !!opt.pre || MEET_FIELDS.some(([k]) => !core(k) && hasWords(v[k]));
     const box = ([k, label]) => {
@@ -6177,12 +6212,14 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
     sheet(`<h3>${m ? 'Mentor meeting' : opt.pre ? 'Check your record' : 'Write up a mentor meeting'}</h3>
       ${opt.pre ? `<div class="notice"><span class="ic">${ic('spark', 16)}</span><div><b>Claude’s draft, from the phone’s notes</b><p>Check every box against what was really said, and fix anything marked [check]. Then ask your mentor to read it.</p></div></div>` : ''}
       <div class="field"><label for="m-date">Date</label><input type="date" id="m-date" value="${esc(date)}"></div>
+      <div class="row" style="gap:8px;align-items:flex-end"><div class="field" style="flex:1;min-width:0"><label for="m-start">Started</label><input type="time" id="m-start" value="${esc(tStart)}"></div><div class="field" style="flex:1;min-width:0"><label for="m-end">Finished</label><input type="time" id="m-end" value="${esc(tEnd)}"></div></div>
+      <div class="field"><label for="m-place">Where</label><input type="text" id="m-place" maxlength="120" value="${esc(place)}" placeholder="Openshaw campus, engineering office"></div>
       ${MEET_FIELDS.map(box).join('')}
       ${all ? '' : '<button class="linkish" data-act="meet-more" style="align-self:flex-start">Show all the headings</button>'}
       ${m ? '' : (fromNotes ? '' : sw('m-none', 'No meeting this week', 'Write why in “What you discussed”.', false)) + sw('m-ev', 'Also add to the evidence log', '', true)}
       ${fromNotes ? sw('m-drop', 'Delete the phone’s notes when I save', 'The words it took down are removed from this phone.', true) : ''}
       <div class="btnrow"><button class="btn" data-act="meet-save">Save</button><button class="btn ghost" data-act="close-sheet">Cancel</button></div>
-      <button class="btn sm ghost" data-act="pp-take" data-k="meet" style="align-self:flex-start">${ic('out', 14)} Save and take it to PebblePad</button>`);
+      <div class="btnrow"><button class="btn sm ghost" data-act="meet-minutes">${ic('doc', 14)} Save and see the minutes</button><button class="btn sm ghost" data-act="pp-take" data-k="meet">${ic('out', 14)} Save and take it to PebblePad</button></div>`);
   }
   // Saves the form as a meeting (a new one, or the one that was opened). Returns { m, isNew }, or null if there is nothing to save.
   function meetSave() {
@@ -6199,26 +6236,190 @@ ul.vlist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
     const date = $('#m-date').value;
     m.date = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : (m.date || todayKey());
     MEET_FIELDS.forEach(([k]) => { if (vals[k] || k === 'discussed' || k === 'actions') m[k] = vals[k]; else delete m[k]; });
+    ['start', 'end'].forEach((k) => { const t = (($('#m-' + k) || {}).value || '').slice(0, 5); if (/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) m[k] = t; else delete m[k]; });
+    const place = (($('#m-place') || {}).value || '').trim().slice(0, 120);
+    if (place) m.place = place; else delete m.place;
     if (isNew && !none && on('m-ev')) p.evidence.push({ id: 'e' + uid(), title: `Mentor meeting, ${shortDate(m.date)}`, type: 'Mentor meeting record', date: m.date, link: '', status: 'draft', ksbs: [], notes: m.discussed });
     if (meetEdit && meetEdit.fromNotes && on('m-drop')) { p.meetNotes = null; meetForget(); Object.assign(MEET, { paused: false, why: '', agreed: false }); }
     meetEdit = { id: m.id, fromNotes: false };
     commit();
     return { m, isNew };
   }
-  // A saved meeting as plain text, for PebblePad.
+  // The start and finish of the phone's notes as 'HH:MM': from when it listened, or else the first time stamp in the text.
+  function meetTimes(n) {
+    const hm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+    if (n && n.start) return { start: hm(n.start), end: n.end ? hm(n.end) : '' };
+    const first = /\[(\d\d:\d\d)\]/.exec(String((n && n.text) || ''));
+    return { start: first ? first[1] : '', end: '' };
+  }
+  /* ---------- Meeting minutes ----------
+     A saved record laid out as minutes: the details (date, time, place, who was there, who recorded it), the
+     sections numbered in the order minutes are usually kept, the actions as a table, and a sign-off for you
+     and your mentor. Empty sections are left out. Used for the minutes sheet, Copy, PebblePad and the Word file. */
+  const MINUTES_SECTIONS = [['progress', 'Progress on actions from the last meeting'], ['discussed', 'What was discussed'], ['decisions', 'Decisions'], ['strengths', 'Strengths'], ['develop', 'Areas to develop'], ['actions', 'Actions agreed']];
+  const meetOwner = () => String(DATA.owner || 'Me');
+  const minsBetween = (a, b) => { const [h1, m1] = a.split(':').map(Number); const [h2, m2] = b.split(':').map(Number); const d = h2 * 60 + m2 - (h1 * 60 + m1); return d > 0 ? d : 0; };
+  // The actions as rows of [what, who, by when]: "what | who | when" as Claude is asked, or "what, who, by when" as people write.
+  function meetActions(text) {
+    const who = (w) => { const t = String(w || '').trim().replace(/\.$/, ''); if (!t || /^not said$/i.test(t)) return ''; if (/^(me|i|myself|trainee)$/i.test(t)) return meetOwner(); if (/^(my )?mentor$/i.test(t)) return 'Mentor'; if (/^(both|both of us|us|we)$/i.test(t)) return `${meetOwner()} and mentor`; return t[0].toUpperCase() + t.slice(1); };
+    const when = (w) => { const t = String(w || '').trim().replace(/^by\s+/i, '').replace(/\.$/, ''); return /^not said$/i.test(t) ? '' : t; };
+    return String(text || '').split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter((l) => hasWords(l)).map((l) => {
+      if (l.includes('|')) { const [a, b, c] = l.split('|'); return [a.trim(), who(b), when(c)]; }
+      const m = /^(.*?)(?:,\s*([^,]{1,30}?))?,?\s+by\s+([^,]+)$/i.exec(l);
+      if (m && m[1]) return [m[1].trim(), who(m[2]), when(m[3])];
+      return [l, '', ''];
+    });
+  }
+  function meetMinutes(m) {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(m.date || '') ? `${fmtLong(m.date)} ${m.date.slice(0, 4)}` : '';
+    const time = m.start && m.end ? `${m.start} to ${m.end}${minsBetween(m.start, m.end) ? ` (${minsBetween(m.start, m.end)} minutes)` : ''}` : m.start ? `Started at ${m.start}` : '';
+    const course = (DATA.courses || []).find((c) => c.id === 'pgce');
+    const details = [['Date', date], ['Time', time], ['Place', String(m.place || '').trim()], ['Present', String(m.present || '').trim()], ['Recorded by', `${meetOwner()} (trainee)`]].filter((d) => d[1]);
+    const sections = MINUTES_SECTIONS.map(([k, head]) => ({ k, head, text: String(m[k] || '').trim() })).filter((x) => hasWords(x.text) && !/^not discussed\.?$/i.test(x.text));
+    sections.forEach((x, i) => { x.n = i + 1; });
+    return { title: 'Mentor meeting minutes', sub: course ? course.name : 'PGCE', details, sections, actions: meetActions(m.actions), next: String(m.next || '').trim() };
+  }
+  // A saved meeting as plain text: the minutes, for Copy and PebblePad. A week with no meeting says why.
   function meetText(m) {
-    const lines = [`Mentor meeting, ${fmtLong(m.date)}`];
-    if (m.none) lines.push(`No meeting this week. ${m.discussed || ''}`.trim());
-    else MEET_FIELDS.forEach(([k, , head]) => { const t = String(m[k] || '').trim(); if (t) lines.push(`${head[0]}${head.slice(1).toLowerCase()}:\n${t}`); });
-    return lines.join('\n\n');
+    if (m.none) return [`Mentor meeting, ${fmtLong(m.date)}`, `No meeting this week. ${m.discussed || ''}`.trim()].join('\n\n');
+    const M = meetMinutes(m);
+    const out = [M.title.toUpperCase(), M.sub, M.details.map(([a, b]) => `${a}: ${b}`).join('\n')];
+    M.sections.forEach((x) => {
+      const body = x.k === 'actions' && M.actions.length ? M.actions.map(([a, b, c], i) => `${i + 1}. ${a}${b ? `\n   Who: ${b}` : ''}${c ? `\n   By: ${c}` : ''}`).join('\n')
+        : minutesLines(x.text, x.n).map((l) => (l.kind === 'bullet' ? `- ${l.text}` : l.text)).join('\n');
+      out.push(`${x.n}. ${x.head}\n${body}`);
+    });
+    if (M.next) out.push(`Next meeting: ${M.next}`);
+    return out.filter(Boolean).join('\n\n');
+  }
+  // Lines of a box as paragraphs: "1. Title" lines as sub-headings, "- point" lines as bullets.
+  // In section n, a topic "1. Title" becomes "n.1 Title", the way minutes are usually numbered.
+  const minutesLines = (t, n) => String(t || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+    const sub = /^(\d+)[.)]\s+(.+)$/.exec(l);
+    if (sub) return { kind: 'sub', text: n ? `${n}.${sub[1]} ${sub[2]}` : `${sub[1]}. ${sub[2]}` };
+    const b = /^[-*•]\s*(.+)$/.exec(l);
+    return b ? { kind: 'bullet', text: b[1] } : { kind: 'p', text: l };
+  });
+  function minutesHtml(m) {
+    const M = meetMinutes(m);
+    const body = (x) => {
+      if (x.k === 'actions' && M.actions.length) return `<table class="mntab"><thead><tr><th>No.</th><th>Action</th><th>Who</th><th>By when</th></tr></thead><tbody>${M.actions.map(([a, b, c], i) => `<tr><td>${i + 1}</td><td>${esc(a)}</td><td>${esc(b || 'Not said')}</td><td>${esc(c || 'Not said')}</td></tr>`).join('')}</tbody></table>`;
+      let list = [];
+      let html = '';
+      const flush = () => { if (list.length) { html += `<ul>${list.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`; list = []; } };
+      minutesLines(x.text, x.n).forEach((l) => { if (l.kind === 'bullet') { list.push(l.text); return; } flush(); html += l.kind === 'sub' ? `<p class="mnsub">${esc(l.text)}</p>` : `<p>${esc(l.text)}</p>`; });
+      flush();
+      return html;
+    };
+    return `<div class="minutes"><div class="mnhead"><b>${esc(M.title)}</b><span class="small muted">${esc(M.sub)}</span></div>
+      <table class="mntab mndet"><tbody>${M.details.map(([a, b]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>
+      ${M.sections.map((x) => `<div class="mnsec"><h4>${x.n}. ${esc(x.head)}</h4>${body(x)}</div>`).join('')}
+      ${M.next ? `<div class="mnsec"><h4>Next meeting</h4><p>${esc(M.next)}</p></div>` : ''}
+      <div class="mnsec"><h4>Agreed as an accurate record</h4><table class="mntab"><tbody><tr><th>Trainee</th><td>${esc(meetOwner())}</td><td class="mnsign">Signed</td><td class="mnsign">Date</td></tr><tr><th>Mentor</th><td></td><td class="mnsign">Signed</td><td class="mnsign">Date</td></tr></tbody></table></div></div>`;
+  }
+  function minutesSheet(id) {
+    const m = state.portfolio.meetings.find((x) => x.id === id);
+    if (!m) return;
+    const empty = !meetMinutes(m).sections.length;
+    sheet(`<h3>Meeting minutes</h3>
+      ${!m.start ? '<div class="small muted">Add the start and finish times in the record, and they show here too.</div>' : ''}
+      ${empty ? '<div class="small">There is nothing in the record yet to make minutes from.</div>' : minutesHtml(m)}
+      <div class="btnrow"><button class="btn" data-act="mn-docx" data-id="${esc(id)}"${empty ? ' disabled' : ''}>${ic('down', 16)} Save as a Word file</button><button class="btn ghost" data-act="mn-copy" data-id="${esc(id)}"${empty ? ' disabled' : ''}>Copy the minutes</button></div>
+      <div class="btnrow"><button class="btn sm ghost" data-act="pp-take" data-k="minutes" data-id="${esc(id)}"${empty ? ' disabled' : ''}>${ic('out', 14)} Take it to PebblePad</button><button class="btn sm ghost" data-act="meet-open" data-id="${esc(id)}">Change the record</button></div>
+      <div class="small muted">Read it through with your mentor before it goes in your portfolio. The Word file has a sign-off for you both.</div>`);
+  }
+  /* The minutes as a Word file (.docx), built here: a few XML files in a zip that is stored, not compressed. */
+  const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function zipStore(files) {
+    const enc = new TextEncoder();
+    const parts = [];
+    const central = [];
+    let off = 0;
+    const u16 = (v) => [v & 0xff, (v >>> 8) & 0xff];
+    const u32 = (v) => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff];
+    files.forEach(([name, text]) => {
+      const nb = enc.encode(name);
+      const data = enc.encode(text);
+      const crc = crc32(data);
+      const head = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0)];
+      parts.push(Uint8Array.from(head), nb, data);
+      central.push(Uint8Array.from([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nb);
+      off += head.length + nb.length + data.length;
+    });
+    const csize = central.reduce((a, b) => a + b.length, 0);
+    const end = Uint8Array.from([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(csize), ...u32(off), ...u16(0)]);
+    const all = parts.concat(central, [end]);
+    const out = new Uint8Array(all.reduce((a, b) => a + b.length, 0));
+    let at = 0;
+    all.forEach((b) => { out.set(b, at); at += b.length; });
+    return out;
+  }
+  function meetDocx(m) {
+    const M = meetMinutes(m);
+    const x = (t) => String(t || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const run = (t, o = {}) => `<w:r><w:rPr>${o.b ? '<w:b/>' : ''}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ''}${o.c ? `<w:color w:val="${o.c}"/>` : ''}</w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+    const para = (t, o = {}) => `<w:p><w:pPr><w:spacing w:before="${o.before || 0}" w:after="${o.after == null ? 120 : o.after}"/>${o.ind ? `<w:ind w:left="${o.ind}" w:hanging="${o.hang || 0}"/>` : ''}${o.keep ? '<w:keepNext/>' : ''}</w:pPr>${run(t, o)}</w:p>`;
+    const cell = (t, w, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.shade ? '<w:shd w:val="clear" w:color="auto" w:fill="E8EEF4"/>' : ''}</w:tcPr>${para(t, { b: o.b, after: 40 })}</w:tc>`;
+    const table = (rows, widths) => `<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s2) => `<w:${s2} w:val="single" w:sz="4" w:space="0" w:color="8A97A6"/>`).join('')}</w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.map((r) => `<w:tr>${r.map((c, i) => cell(c.t, widths[i], c)).join('')}</w:tr>`).join('')}</w:tbl>${para('', { after: 60 })}`;
+    let body = para(M.title, { b: true, sz: 32, after: 40 }) + para(M.sub, { c: '555555', after: 200 });
+    body += table(M.details.map(([a, b]) => [{ t: a, b: true, shade: true }, { t: b }]), [2200, 6826]);
+    M.sections.forEach((s2) => {
+      body += para(`${s2.n}. ${s2.head}`, { b: true, sz: 24, before: 160, after: 80, keep: true });
+      if (s2.k === 'actions' && M.actions.length) {
+        body += table([[{ t: 'No.', b: true, shade: true }, { t: 'Action', b: true, shade: true }, { t: 'Who', b: true, shade: true }, { t: 'By when', b: true, shade: true }]].concat(M.actions.map(([a, b, c], i) => [{ t: String(i + 1) }, { t: a }, { t: b || 'Not said' }, { t: c || 'Not said' }])), [700, 4926, 1900, 1500]);
+        return;
+      }
+      minutesLines(s2.text, s2.n).forEach((l) => { body += l.kind === 'sub' ? para(l.text, { b: true, before: 60, after: 60, keep: true }) : l.kind === 'bullet' ? para(`•\t${l.text}`, { ind: 360, hang: 360, after: 60 }) : para(l.text); });
+    });
+    if (M.next) body += para('Next meeting', { b: true, sz: 24, before: 160, after: 80, keep: true }) + para(M.next);
+    body += para('Agreed as an accurate record', { b: true, sz: 24, before: 240, after: 80, keep: true });
+    body += table([[{ t: '', b: true, shade: true }, { t: 'Name', b: true, shade: true }, { t: 'Signature', b: true, shade: true }, { t: 'Date', b: true, shade: true }], [{ t: 'Trainee', b: true }, { t: meetOwner() }, { t: '' }, { t: '' }], [{ t: 'Mentor', b: true }, { t: '' }, { t: '' }, { t: '' }]], [1500, 2900, 2900, 1726]);
+    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
+    return zipStore([
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+      ['word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+      ['word/document.xml', doc],
+      ['word/styles.xml', styles]
+    ]);
+  }
+  const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  function minutesSave(id) {
+    const m = state.portfolio.meetings.find((x) => x.id === id);
+    if (!m) return;
+    const bytes = meetDocx(m);
+    const name = `Mentor_Meeting_Minutes_${m.date}.docx`;
+    if (APP) {
+      if (typeof APP.saveBase64 !== 'function') { toast(`Saving a Word file needs the newest app. Copy the minutes for now. ${GET_APP}`, 8000); return; }
+      let b = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) b += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      let ok = false;
+      try { ok = APP.saveBase64(name, btoa(b), DOCX_MIME); } catch (e) { ok = false; }
+      toast(ok ? `<b>Saved to Downloads</b> as ${esc(name)}. Open it in Word, or upload it to PebblePad.` : 'The Word file could not be saved on this phone. Copy the minutes instead.', 7000);
+      return;
+    }
+    if (IS_ARTIFACT) { toast('Saving a Word file works in the app. Copy the minutes instead.'); return; }
+    const url = URL.createObjectURL(new Blob([bytes], { type: DOCX_MIME }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
   // What Claude is asked: a factual record from the notes, under fixed headings, nothing added.
   function meetPrompt() {
     const n = meetNotes();
     if (!n) return '';
-    return `Please turn the rough notes below into a draft of my mentor meeting record for my PGCE (further education) portfolio.
+    const tm = meetTimes(n);
+    const when = tm.start && tm.end && tm.end !== tm.start ? ` It started at ${tm.start} and finished at ${tm.end}.` : tm.start ? ` It started at ${tm.start}.` : '';
+    return `Please turn the rough notes below into the minutes of my mentor meeting, for my PGCE (further education) portfolio.
 
-The notes were made by my phone listening to the meeting on ${fmtLong(n.date)}. It mishears words and it does not know who is speaking. The times in square brackets are when it was listening.
+The notes were made by my phone listening to the meeting on ${fmtLong(n.date)}.${when} The phone mishears words and it does not know who is speaking. The times in square brackets are when it was listening.
 
 Rules:
 - Use only what is in the notes. Do not add anything that was not said, and do not guess a target, a date or a name.
@@ -6227,7 +6428,10 @@ Rules:
 - Write in plain British English, in short sentences, as "I" for me and "my mentor" for my mentor.
 - Reply with these headings only, in this order, each on its own line in capitals with its colon, and nothing before or after them:
 ${MEET_FIELDS.map((f) => `${f[2]}:`).join('\n')}
-- Under TARGETS AND ACTIONS give each action its own line starting with a dash, with who does it and by when if that was said.
+- Under WHAT WE DISCUSSED, number each topic and give it a short title on its own line, like "1. Feedback on Thursday’s lesson". Under each title, put what was said as short points, each on its own line starting with a dash. Say who said something only when the words make it clear, for example "My mentor suggested…" or "I explained…".
+- Under DECISIONS, put anything we decided or agreed, each on its own line starting with a dash.
+- Under TARGETS AND ACTIONS give each action its own line in this form: - what will be done | who | by when. Write "me" or "my mentor" for who. If who or when was not said, write "not said" there.
+- Under NEXT MEETING give the date and time if they were said.
 - If the notes say nothing for a heading, write "Not discussed" under it.
 - This is a factual record that my mentor and I will check and correct. Do not write any reflection for me.
 
@@ -8362,10 +8566,14 @@ ${n.text.trim()}
         const r = meetSave();
         if (!r) break;
         closeSheet(true); render();
-        toast(r.isNew ? '<b>Meeting recorded.</b> Tag the evidence to KSBs when you upload it.' : '<b>Saved.</b>');
+        toast(r.isNew ? `<b>Meeting recorded.</b> Tag the evidence to KSBs when you upload it.${r.m.none ? '' : ` <button class="linkish" data-act="mn-open" data-id="${esc(r.m.id)}">See the minutes</button>`}` : '<b>Saved.</b>', 7000);
         break;
       }
       case 'meet-open': { const m = p.meetings.find((x) => x.id === id); if (m) meetSheet({ m }); break; }
+      case 'meet-minutes': { const r = meetSave(); if (!r) break; render(); if (r.m.none) { closeSheet(true); toast('<b>Saved.</b> A week with no meeting has no minutes.'); break; } minutesSheet(r.m.id); break; }
+      case 'mn-docx': minutesSave(id); break;
+      case 'mn-open': minutesSheet(id); break;
+      case 'mn-copy': { const m = p.meetings.find((x) => x.id === id); if (m) copyText(meetText(m), '<b>Copied.</b> Paste the minutes into an email, a document or PebblePad.'); break; }
       case 'meet-more': document.querySelectorAll('#layer .mopt').forEach((x) => { x.hidden = false; }); el.hidden = true; break;
       // The phone takes the notes
       case 'meet-listen': meetStartSheet(); break;
@@ -8425,7 +8633,8 @@ ${n.text.trim()}
         const n = p.meetNotes;
         if (!n) break;
         if (!hasWords(n.draft)) { toast('Paste Claude’s reply into the box first.'); break; }
-        meetSheet({ pre: meetParse(n.draft), date: n.date, fromNotes: true });
+        const tm = meetTimes(n);
+        meetSheet({ pre: meetParse(n.draft), date: n.date, fromNotes: true, start: tm.start, end: tm.end });
         break;
       }
       case 'meet-write': meetSheet({ date: (p.meetNotes || {}).date, fromNotes: !!p.meetNotes }); break;
@@ -8874,7 +9083,7 @@ ${n.text.trim()}
   document.addEventListener('visibilitychange', () => { if (!document.hidden && todayKey() !== lastDay) newDay(); if (!document.hidden) { meetWake(); videoTaken(); videoBack(); } else if (MEET.live) MEET.hidAt = Date.now(); });
 
   // Exposed for testing only
-  window.__planner = { AZ, KSB_PLAIN, KSB_IDEAS, JUST, mxOf, mxCount, mxText, mxBrief, justText, justBrief, m3Pace, AX, AX_BY, AX_GROUPS, AX_LIGHT, AX_DLS, axEarly, axEarlyFrom, axMoves, axMargin, axBrief, axHomeCard, axNext, M2, M2_BY, M2_LO, M2_BREAKS, m2Now, m2Date, m2Revised, m2CardsOf, m2CardWeeks, m2Brief, m2HomeCard, m2AlarmWeeks, m2Set, m2U, m2OfSrc, videoTaken, ytId, canPlay, playsHere, resumeAt, videoBack, videoCards, lessonCardsOf, pushedCards, allCards, isVideo, VIDEO_CARDS, DECK, resDone, resDoneSheet, resSheet, videoCardSheet, freeAlt, resLocked, resOpen, render, platCard, opensOutside, accessNote, minsLabel, ownCard, ownStatus, ownChanged, meetCatchUp, deadlines, alarmPlan, heal, replan, setEnergy, saveReflection, nextStep, patterns, streak, weekText, lastDayFor, capFor, portfolioParts, portfolioPct, portfolioReadiness, hoursTotals, usualWeek, weeksToLog, pfUpdatePlan, TEACH_BREAKS, ksbCovered, dueCards, weakTopics, buildIcs, go, recommend, catalogue, guessTopic, guessKind, topicHeat, selfTest, takeSavedLinks, listen, listenCmd, listenState, podOf, findEp, epFor, podFeed, podState, podCmd, podQuick, POD, PODQ, PODF, SHOWS, dictEvent, dictToggle, splitParts, spokenText, spokenPlain, lessonText, LS, DICT, LESSONS, ONLINE, HUBS, TOPICS, PAGE, AW, AW_BY, REFS, VERBS, CP_DAILY, KSBS, awToday, awSittings, awOrder, awEnd, awHandedLo, ksbToday, ksbGaps, coachToday, coachStreak, awTeachPrompt, awCheckPrompt, coachWeekPrompt, ksbTeachPrompt, cpCoachPrompt, awAllText, MEET, MEET_FIELDS, meetPrompt, meetParse, meetText, meetEvent, meetTick, meetBanner, get sub() { return sub; }, get route() { return route; }, get state() { return state; } };
+  window.__planner = { AZ, KSB_PLAIN, KSB_IDEAS, JUST, mxOf, mxCount, mxText, mxBrief, justText, justBrief, m3Pace, AX, AX_BY, AX_GROUPS, AX_LIGHT, AX_DLS, axEarly, axEarlyFrom, axMoves, axMargin, axBrief, axHomeCard, axNext, M2, M2_BY, M2_LO, M2_BREAKS, m2Now, m2Date, m2Revised, m2CardsOf, m2CardWeeks, m2Brief, m2HomeCard, m2AlarmWeeks, m2Set, m2U, m2OfSrc, videoTaken, ytId, canPlay, playsHere, resumeAt, videoBack, videoCards, lessonCardsOf, pushedCards, allCards, isVideo, VIDEO_CARDS, DECK, resDone, resDoneSheet, resSheet, videoCardSheet, freeAlt, resLocked, resOpen, render, platCard, opensOutside, accessNote, minsLabel, ownCard, ownStatus, ownChanged, meetCatchUp, deadlines, alarmPlan, heal, replan, setEnergy, saveReflection, nextStep, patterns, streak, weekText, lastDayFor, capFor, portfolioParts, portfolioPct, portfolioReadiness, hoursTotals, usualWeek, weeksToLog, pfUpdatePlan, TEACH_BREAKS, ksbCovered, dueCards, weakTopics, buildIcs, go, recommend, catalogue, guessTopic, guessKind, topicHeat, selfTest, takeSavedLinks, listen, listenCmd, listenState, podOf, findEp, epFor, podFeed, podState, podCmd, podQuick, POD, PODQ, PODF, SHOWS, dictEvent, dictToggle, splitParts, spokenText, spokenPlain, lessonText, LS, DICT, LESSONS, ONLINE, HUBS, TOPICS, PAGE, AW, AW_BY, REFS, VERBS, CP_DAILY, KSBS, awToday, awSittings, awOrder, awEnd, awHandedLo, ksbToday, ksbGaps, coachToday, coachStreak, awTeachPrompt, awCheckPrompt, coachWeekPrompt, ksbTeachPrompt, cpCoachPrompt, awAllText, MEET, MEET_FIELDS, meetPrompt, meetParse, meetMinutes, meetActions, meetDocx, meetTimes, minutesSheet, meetText, meetEvent, meetTick, meetBanner, get sub() { return sub; }, get route() { return route; }, get state() { return state; } };
 })();
 
 </script>

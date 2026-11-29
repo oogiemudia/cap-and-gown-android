@@ -127,6 +127,23 @@ public class Bridge {
         return true;
     }
 
+    /**
+     * Saves a file that is not plain text (a Word document of meeting minutes) to Downloads. b64 is the file in
+     * base64. False when it could not be saved (Android before 10 has no shared Downloads folder for apps).
+     */
+    @JavascriptInterface
+    public boolean saveBase64(String name, String b64, String mime) {
+        if (name == null || b64 == null || b64.length() > 40_000_000) return false;
+        final byte[] bytes;
+        try {
+            bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        String type = mime == null || mime.isEmpty() ? "application/octet-stream" : mime;
+        return Files.saveToDownloads(activity, Files.safeName(name), bytes, type);
+    }
+
     /* ---------- PebblePad's own phone app (PebblePocket) ---------- */
 
     /** The PebblePad app's name on Google Play. The manifest lists it too, so that Android lets this app see it. */

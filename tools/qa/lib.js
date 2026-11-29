@@ -102,6 +102,8 @@ function bridgeScript(opts) {
       status: () => JSON.stringify({ version: '1.0.5', notifications: true, fullScreen: true, exact: true, battery: true, alarmVolume: 5 }),
       fix: rec('fix'),
       saveFile: (...a) => { rec('saveFile')(...a); return true; },
+      // A Word file of meeting minutes (app 12): kept whole in __savedB64 so a test can open it.
+      saveBase64: (name, b64, mime) => { rec('saveBase64')(name, b64.length, mime); window.__savedB64 = { name, b64, mime }; return true; },
       chatShow: rec('chatShow'), chatHide: rec('chatHide'), chatGo: rec('chatGo'), chatReload: rec('chatReload'),
       chatPasteLink: () => 'empty', chatInsert: (t) => { window.__lastInsert = String(t); rec('chatInsert')(t); }, chatOpenBrowser: rec('chatOpenBrowser'), chatSignOut: rec('chatSignOut'),
       copyText: (t) => { window.__lastCopy = String(t); rec('copyText')(t); return true; },
@@ -202,6 +204,8 @@ function bridgeScript(opts) {
       revertUpdate: rec('revertUpdate')
     };
     // app10: the app as it was before it had its own video player (page 53, build 16).
+    // app11: the app before it could save a Word file of meeting minutes (page 58).
+    if (o.oldApp || o.app4 || o.app5 || o.app6 || o.app7 || o.app8 || o.app9 || o.app10 || o.app11) delete window.AndroidApp.saveBase64;
     if (o.oldApp || o.app4 || o.app5 || o.app6 || o.app7 || o.app8 || o.app9 || o.app10) ['videoPlay', 'videoTake'].forEach((k) => { delete window.AndroidApp[k]; });
     // app9: the app as it was before it could do the listening itself (page 50, build 14).
     if (o.oldApp || o.app4 || o.app5 || o.app6 || o.app7 || o.app8 || o.app9) ['ownListen', 'ownDownload', 'ownCancel', 'ownUse', 'ownDelete', 'meetingSince', 'meetingForget'].forEach((k) => { delete window.AndroidApp[k]; });
